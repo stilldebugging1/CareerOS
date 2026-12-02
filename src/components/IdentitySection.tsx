@@ -70,11 +70,24 @@ export const IdentitySection: React.FC<IdentitySectionProps> = ({
         role="tablist"
         aria-label="Professional Identity Views"
         className="no-print flex items-center gap-1 p-1 bg-slate-100 rounded-lg w-fit"
+        onKeyDown={(e) => {
+          const order: Array<'resume' | 'portfolio' | 'outreach'> = ['resume', 'portfolio', 'outreach'];
+          const idx = order.indexOf(activeTab);
+          if (e.key === 'ArrowRight') {
+            e.preventDefault();
+            setActiveTab(order[(idx + 1) % order.length]);
+          } else if (e.key === 'ArrowLeft') {
+            e.preventDefault();
+            setActiveTab(order[(idx - 1 + order.length) % order.length]);
+          }
+        }}
       >
         <button
+          id="identity-tab-resume"
           type="button"
           role="tab"
           aria-selected={activeTab === 'resume'}
+          aria-controls="identity-panel-resume"
           onClick={() => setActiveTab('resume')}
           className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
             activeTab === 'resume'
@@ -85,9 +98,11 @@ export const IdentitySection: React.FC<IdentitySectionProps> = ({
           Live Synced Resume
         </button>
         <button
+          id="identity-tab-portfolio"
           type="button"
           role="tab"
           aria-selected={activeTab === 'portfolio'}
+          aria-controls="identity-panel-portfolio"
           onClick={() => setActiveTab('portfolio')}
           className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
             activeTab === 'portfolio'
@@ -98,9 +113,11 @@ export const IdentitySection: React.FC<IdentitySectionProps> = ({
           Public Portfolio & Bio
         </button>
         <button
+          id="identity-tab-outreach"
           type="button"
           role="tab"
           aria-selected={activeTab === 'outreach'}
+          aria-controls="identity-panel-outreach"
           onClick={() => setActiveTab('outreach')}
           className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
             activeTab === 'outreach'
@@ -114,7 +131,12 @@ export const IdentitySection: React.FC<IdentitySectionProps> = ({
 
       {/* Tab 1: Live Synced Resume */}
       {activeTab === 'resume' && (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        <div
+          id="identity-panel-resume"
+          role="tabpanel"
+          aria-labelledby="identity-tab-resume"
+          className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start"
+        >
           {/* Printable Resume Sheet */}
           <div className="xl:col-span-8 print-only-area sleek-card rounded-xl p-8 lg:p-10 space-y-6 border-t-4 border-t-slate-900">
             <div className="border-b border-slate-200 pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-3">
@@ -280,7 +302,12 @@ export const IdentitySection: React.FC<IdentitySectionProps> = ({
 
       {/* Tab 2: Public Portfolio & Bio */}
       {activeTab === 'portfolio' && (
-        <div className="sleek-card rounded-xl overflow-hidden">
+        <div
+          id="identity-panel-portfolio"
+          role="tabpanel"
+          aria-labelledby="identity-tab-portfolio"
+          className="sleek-card rounded-xl overflow-hidden"
+        >
           <div className="bg-gradient-to-br from-[#0B1220] via-[#111C33] to-[#162742] text-white p-6 lg:p-10 flex flex-col md:flex-row items-start md:items-center gap-6">
             <img
               src={state.profile.avatarUrl}
@@ -318,7 +345,12 @@ export const IdentitySection: React.FC<IdentitySectionProps> = ({
 
       {/* Tab 3: AI Copy & Outreach Studio */}
       {activeTab === 'outreach' && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div
+          id="identity-panel-outreach"
+          role="tabpanel"
+          aria-labelledby="identity-tab-outreach"
+          className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"
+        >
           <form
             onSubmit={handlePolish}
             className="lg:col-span-6 bg-white border border-slate-200 rounded-xl p-6 space-y-4"

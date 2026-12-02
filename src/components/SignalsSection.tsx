@@ -132,14 +132,14 @@ export const SignalsSection: React.FC<SignalsSectionProps> = ({
 
         <form onSubmit={handleFetchLiveSignals} className="flex items-center gap-2 w-full lg:w-auto lg:min-w-[340px]">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
             <input
               type="text"
               value={customQuery}
               onChange={(e) => setCustomQuery(e.target.value)}
               placeholder="Optional topic (e.g. MCP, React 19, AI evals)"
               aria-label="Optional topic focus for live tech signals"
-              className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-400 focus:bg-white focus:border-blue-600 focus:outline-none"
+              className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-lg text-slate-900 placeholder:text-slate-500 focus:bg-white focus:border-blue-600 focus:outline-none"
             />
           </div>
           <button

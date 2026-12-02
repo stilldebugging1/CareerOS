@@ -1,4 +1,12 @@
-import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import React, {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
 import {
   BookOpen,
   Briefcase,
@@ -14,7 +22,6 @@ import {
   UserCheck,
   X,
 } from 'lucide-react';
-import { INITIAL_CAREER_OS_STATE } from './data/initialState';
 import type {
   AgentMessage,
   AgentSuggestedAction,
@@ -31,12 +38,9 @@ import type {
   SkillItem,
   SkillStatus,
 } from './types';
-import {
-  applyAgentActionToState,
-  computeStreakFromDates,
-  getLocalDateKey,
-  recordDailyActivity,
-} from './utils/osHelpers';
+import { getLocalDateKey } from './utils/osHelpers';
+import { careerReducer, loadInitialState, STORAGE_KEY } from './state/careerReducer';
+import { useFocusTrap } from './hooks/useFocusTrap';
 import { OverviewSection } from './components/OverviewSection';
 
 const DiscoverSection = lazy(() =>
@@ -67,8 +71,6 @@ const AgentPanel = lazy(() =>
   import('./components/AgentPanel').then((m) => ({ default: m.AgentPanel }))
 );
 
-const STORAGE_KEY = 'careeros_state_v1';
-
 interface NavItem {
   id: BlockId;
   label: string;
@@ -89,78 +91,16 @@ const NAV_ITEMS: NavItem[] = [
   { id: 'agent', label: 'AI Career Agent', icon: Sparkles, accentClass: 'text-sky-300' },
 ];
 
-function loadInitialState(): CareerOSState {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return INITIAL_CAREER_OS_STATE;
-    const parsed = JSON.parse(raw) as Partial<CareerOSState>;
-    if (!parsed || !parsed.profile || !Array.isArray(parsed.skills)) {
-      return INITIAL_CAREER_OS_STATE;
-    }
-    const merged: CareerOSState = {
-      ...INITIAL_CAREER_OS_STATE,
-      ...parsed,
-      consistency:
-        parsed.consistency && Array.isArray(parsed.consistency.activeDates)
-          ? parsed.consistency
-          : INITIAL_CAREER_OS_STATE.consistency,
-      careerSignals:
-        Array.isArray(parsed.careerSignals) && parsed.careerSignals.length > 0
-          ? parsed.careerSignals
-          : INITIAL_CAREER_OS_STATE.careerSignals,
-    };
-
-    const recalculated = computeStreakFromDates(merged.consistency.activeDates);
-    merged.consistency = {
-      ...merged.consistency,
-      currentStreakDays: recalculated.currentStreakDays,
-      bestStreakDays: Math.max(
-        merged.consistency.bestStreakDays,
-        recalculated.bestStreakDays
-      ),
-    };
-
-    if (merged.profile.name === 'Maya Lin') {
-      merged.profile = {
-        ...merged.profile,
-        name: 'Hi',
-        email:
-          merged.profile.email === 'maya.lin@berkeley.edu'
-            ? 'student@berkeley.edu'
-            : merged.profile.email,
-      };
-    }
-    if (merged.identity) {
-      merged.identity = {
-        ...merged.identity,
-        githubHandle:
-          merged.identity.githubHandle === 'github.com/mayalin'
-            ? 'github.com/student'
-            : merged.identity.githubHandle,
-        linkedinHandle:
-          merged.identity.linkedinHandle === 'linkedin.com/in/mayalin-berkeley'
-            ? 'linkedin.com/in/student-berkeley'
-            : merged.identity.linkedinHandle,
-        portfolioSlug:
-          merged.identity.portfolioSlug === 'mayalin.dev'
-            ? 'portfolio.dev'
-            : merged.identity.portfolioSlug,
-        elevatorPitch: merged.identity.elevatorPitch.replace(/^I’m Maya,\s*/i, 'I’m '),
-      };
-    }
-    return merged;
-  } catch {
-    return INITIAL_CAREER_OS_STATE;
-  }
-}
-
 export default function App() {
-  const [state, setState] = useState<CareerOSState>(loadInitialState);
+  const [state, dispatch] = useReducer(careerReducer, undefined, () => loadInitialState());
   const [activeBlock, setActiveBlock] = useState<BlockId>('overview');
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [agentDrawerOpen, setAgentDrawerOpen] = useState(false);
   const [agentPrefill, setAgentPrefill] = useState<string | undefined>(undefined);
   const [notice, setNotice] = useState<string | null>(null);
+
+  const mobileNavRef = useRef<HTMLElement | null>(null);
+  const agentDrawerRef = useRef<HTMLDivElement | null>(null);
 
   const latestStateRef = useRef(state);
   latestStateRef.current = state;
@@ -192,304 +132,207 @@ export default function App() {
     };
   }, []);
 
-  useEffect(() => {
-    if (!mobileNavOpen && !agentDrawerOpen) return;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (agentDrawerOpen) setAgentDrawerOpen(false);
-        if (mobileNavOpen) setMobileNavOpen(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mobileNavOpen, agentDrawerOpen]);
+  const closeMobileNav = useCallback(() => setMobileNavOpen(false), []);
+  const closeAgentDrawer = useCallback(() => setAgentDrawerOpen(false), []);
 
-  const showNotice = (msg: string) => {
+  useFocusTrap(mobileNavOpen, mobileNavRef, closeMobileNav);
+  useFocusTrap(agentDrawerOpen && activeBlock !== 'agent', agentDrawerRef, closeAgentDrawer);
+
+  const showNotice = useCallback((msg: string) => {
     setNotice(msg);
-    setTimeout(() => {
+    window.setTimeout(() => {
       setNotice((curr) => (curr === msg ? null : curr));
     }, 4500);
-  };
+  }, []);
 
-  const handleNavigate = (block: BlockId) => {
+  const handleNavigate = useCallback((block: BlockId) => {
     setActiveBlock(block);
     setMobileNavOpen(false);
     if (block === 'agent') {
       setAgentDrawerOpen(false);
     }
-  };
+  }, []);
 
-  const handleOpenAgent = (prefillPrompt?: string) => {
-    if (prefillPrompt) {
-      setAgentPrefill(prefillPrompt);
-    }
-    if (activeBlock !== 'agent') {
-      setAgentDrawerOpen(true);
-    }
-  };
+  const handleOpenAgent = useCallback(
+    (prefillPrompt?: string) => {
+      if (prefillPrompt) {
+        setAgentPrefill(prefillPrompt);
+      }
+      if (activeBlock !== 'agent') {
+        setAgentDrawerOpen(true);
+      }
+    },
+    [activeBlock]
+  );
 
-  // Connected OS Mutations
-  const handleUpdateProfile = (patch: Partial<CareerOSState['profile']>) => {
-    setState((prev) => ({
-      ...prev,
-      profile: { ...prev.profile, ...patch },
-    }));
-  };
+  const handleClearPrefill = useCallback(() => setAgentPrefill(undefined), []);
 
-  const handleSetDiscoveredTracks = (tracks: DiscoveredTrack[]) => {
-    setState((prev) => ({ ...prev, discoveredTracks: tracks }));
-  };
+  const handleUpdateProfile = useCallback(
+    (patch: Partial<CareerOSState['profile']>) =>
+      dispatch({ type: 'UPDATE_PROFILE', patch }),
+    []
+  );
 
-  const handleAdoptTrack = (track: DiscoveredTrack) => {
-    setState((prev) => {
-      const existingNames = new Set(prev.skills.map((s) => s.name.toLowerCase()));
-      const newSkills: SkillItem[] = track.coreSkills
-        .filter((skillName) => !existingNames.has(skillName.toLowerCase()))
-        .map((skillName, idx) => ({
-          id: `sk-track-${Date.now()}-${idx}`,
-          name: skillName,
-          category: track.title,
-          status: 'learning',
-          priority: 'core',
-          estimatedHours: 14,
-          completedHours: 0,
-          resourceTitle: `${track.title}: ${skillName} Study Path`,
-          resourceType: 'Course',
-          deliverable: `Build proof-of-work demonstrating ${skillName}`,
-        }));
+  const handleSetDiscoveredTracks = useCallback(
+    (tracks: DiscoveredTrack[]) => dispatch({ type: 'SET_DISCOVERED_TRACKS', tracks }),
+    []
+  );
 
-      return {
-        ...prev,
-        profile: { ...prev.profile, targetTrack: track.title },
-        skills: [...prev.skills, ...newSkills],
-        consistency: recordDailyActivity(prev.consistency),
-      };
-    });
-    showNotice(`Adopted "${track.title}" across your CareerOS Roadmap, Skills, and Opportunities.`);
-  };
+  const handleAdoptTrack = useCallback(
+    (track: DiscoveredTrack) => {
+      dispatch({ type: 'ADOPT_TRACK', track });
+      showNotice(
+        `Adopted "${track.title}" across your CareerOS Roadmap, Skills, and Opportunities.`
+      );
+    },
+    [showNotice]
+  );
 
-  const handleToggleRoadmapTask = (milestoneId: string, taskId: string) => {
-    setState((prev) => ({
-      ...prev,
-      roadmap: prev.roadmap.map((ms) => {
-        if (ms.id !== milestoneId) return ms;
-        const nextTasks = ms.tasks.map((t) =>
-          t.id === taskId ? { ...t, done: !t.done } : t
-        );
-        const allDone = nextTasks.length > 0 && nextTasks.every((t) => t.done);
-        const anyDone = nextTasks.some((t) => t.done);
-        return {
-          ...ms,
-          tasks: nextTasks,
-          status: allDone ? 'completed' : anyDone ? 'in_progress' : 'upcoming',
-        };
-      }),
-      consistency: recordDailyActivity(prev.consistency),
-    }));
-  };
+  const handleToggleRoadmapTask = useCallback(
+    (milestoneId: string, taskId: string) =>
+      dispatch({ type: 'TOGGLE_ROADMAP_TASK', milestoneId, taskId }),
+    []
+  );
 
-  const handleAddMilestone = (milestone: RoadmapMilestone) => {
-    setState((prev) => ({
-      ...prev,
-      roadmap: [...prev.roadmap, milestone],
-      consistency: recordDailyActivity(prev.consistency),
-    }));
-    showNotice(`Added milestone "${milestone.title}" to Roadmap.`);
-  };
+  const handleAddMilestone = useCallback(
+    (milestone: RoadmapMilestone) => {
+      dispatch({ type: 'ADD_MILESTONE', milestone });
+      showNotice(`Added milestone "${milestone.title}" to Roadmap.`);
+    },
+    [showNotice]
+  );
 
-  const handleReplaceRoadmap = (milestones: RoadmapMilestone[]) => {
-    setState((prev) => ({
-      ...prev,
-      roadmap: milestones,
-      consistency: recordDailyActivity(prev.consistency),
-    }));
-    showNotice(`Recalibrated ${milestones.length} milestones for ${state.profile.targetTrack}.`);
-  };
+  const handleReplaceRoadmap = useCallback(
+    (milestones: RoadmapMilestone[]) => {
+      dispatch({ type: 'REPLACE_ROADMAP', milestones });
+      showNotice(
+        `Recalibrated ${milestones.length} milestones for ${latestStateRef.current.profile.targetTrack}.`
+      );
+    },
+    [showNotice]
+  );
 
-  const handleUpdateSkillStatus = (skillId: string, status: SkillStatus) => {
-    setState((prev) => ({
-      ...prev,
-      skills: prev.skills.map((s) =>
-        s.id === skillId
-          ? {
-              ...s,
-              status,
-              completedHours:
-                status === 'proficient'
-                  ? s.estimatedHours
-                  : status === 'learning'
-                    ? Math.max(s.completedHours, Math.round(s.estimatedHours / 2))
-                    : 0,
-            }
-          : s
-      ),
-      consistency: recordDailyActivity(prev.consistency),
-    }));
-  };
+  const handleUpdateSkillStatus = useCallback(
+    (skillId: string, status: SkillStatus) =>
+      dispatch({ type: 'UPDATE_SKILL_STATUS', skillId, status }),
+    []
+  );
 
-  const handleAddSkill = (skill: SkillItem) => {
-    setState((prev) => ({
-      ...prev,
-      skills: [...prev.skills, skill],
-      consistency: recordDailyActivity(prev.consistency),
-    }));
-    showNotice(`Added "${skill.name}" to Learn & Upskill.`);
-  };
+  const handleAddSkill = useCallback(
+    (skill: SkillItem) => {
+      dispatch({ type: 'ADD_SKILL', skill });
+      showNotice(`Added "${skill.name}" to Learn & Upskill.`);
+    },
+    [showNotice]
+  );
 
-  const handleToggleProjectMilestone = (projectId: string, milestoneId: string) => {
-    setState((prev) => ({
-      ...prev,
-      projects: prev.projects.map((p) => {
-        if (p.id !== projectId) return p;
-        return {
-          ...p,
-          milestones: p.milestones.map((m) =>
-            m.id === milestoneId ? { ...m, done: !m.done } : m
-          ),
-        };
-      }),
-      consistency: recordDailyActivity(prev.consistency),
-    }));
-  };
+  const handleToggleProjectMilestone = useCallback(
+    (projectId: string, milestoneId: string) =>
+      dispatch({ type: 'TOGGLE_PROJECT_MILESTONE', projectId, milestoneId }),
+    []
+  );
 
-  const handleUpdateProjectStatus = (projectId: string, status: ProjectItem['status']) => {
-    setState((prev) => ({
-      ...prev,
-      projects: prev.projects.map((p) => (p.id === projectId ? { ...p, status } : p)),
-      consistency: recordDailyActivity(prev.consistency),
-    }));
-  };
+  const handleUpdateProjectStatus = useCallback(
+    (projectId: string, status: ProjectItem['status']) =>
+      dispatch({ type: 'UPDATE_PROJECT_STATUS', projectId, status }),
+    []
+  );
 
-  const handleToggleIncludeInResume = (projectId: string) => {
-    setState((prev) => ({
-      ...prev,
-      projects: prev.projects.map((p) =>
-        p.id === projectId ? { ...p, includeInResume: !p.includeInResume } : p
-      ),
-    }));
-  };
+  const handleToggleIncludeInResume = useCallback(
+    (projectId: string) => dispatch({ type: 'TOGGLE_INCLUDE_IN_RESUME', projectId }),
+    []
+  );
 
-  const handleAddProject = (project: ProjectItem) => {
-    setState((prev) => ({
-      ...prev,
-      projects: [project, ...prev.projects],
-      consistency: recordDailyActivity(prev.consistency),
-    }));
-    showNotice(`Added "${project.title}" to Build & Showcase.`);
-  };
+  const handleAddProject = useCallback(
+    (project: ProjectItem) => {
+      dispatch({ type: 'ADD_PROJECT', project });
+      showNotice(`Added "${project.title}" to Build & Showcase.`);
+    },
+    [showNotice]
+  );
 
-  const handleUpdateOpportunityStatus = (
-    id: string,
-    status: OpportunityItem['status']
-  ) => {
-    setState((prev) => ({
-      ...prev,
-      opportunities: prev.opportunities.map((o) => (o.id === id ? { ...o, status } : o)),
-      consistency: recordDailyActivity(prev.consistency),
-    }));
-  };
+  const handleUpdateOpportunityStatus = useCallback(
+    (id: string, status: OpportunityItem['status']) =>
+      dispatch({ type: 'UPDATE_OPPORTUNITY_STATUS', id, status }),
+    []
+  );
 
-  const handleSaveOpportunityPitch = (id: string, pitch: string) => {
-    setState((prev) => ({
-      ...prev,
-      opportunities: prev.opportunities.map((o) =>
-        o.id === id ? { ...o, aiPitchAngle: pitch } : o
-      ),
-    }));
-  };
+  const handleSaveOpportunityPitch = useCallback(
+    (id: string, pitch: string) =>
+      dispatch({ type: 'SAVE_OPPORTUNITY_PITCH', id, pitch }),
+    []
+  );
 
-  const handleUpdateIdentity = (patch: Partial<ProfessionalIdentity>) => {
-    setState((prev) => ({
-      ...prev,
-      identity: { ...prev.identity, ...patch },
-      consistency: recordDailyActivity(prev.consistency),
-    }));
-  };
+  const handleUpdateIdentity = useCallback(
+    (patch: Partial<ProfessionalIdentity>) => dispatch({ type: 'UPDATE_IDENTITY', patch }),
+    []
+  );
 
-  const handleUpdateJobStage = (jobId: string, stage: ApplicationStage) => {
-    setState((prev) => ({
-      ...prev,
-      jobs: prev.jobs.map((j) => (j.id === jobId ? { ...j, stage } : j)),
-      consistency: recordDailyActivity(prev.consistency),
-    }));
-  };
+  const handleUpdateJobStage = useCallback(
+    (jobId: string, stage: ApplicationStage) =>
+      dispatch({ type: 'UPDATE_JOB_STAGE', jobId, stage }),
+    []
+  );
 
-  const handleAddJob = (job: JobApplication) => {
-    setState((prev) => ({
-      ...prev,
-      jobs: [job, ...prev.jobs],
-      consistency: recordDailyActivity(prev.consistency),
-    }));
-    showNotice(`Added ${job.company} — ${job.role} to Internships & Jobs.`);
-  };
+  const handleAddJob = useCallback(
+    (job: JobApplication) => {
+      dispatch({ type: 'ADD_JOB', job });
+      showNotice(`Added ${job.company} — ${job.role} to Internships & Jobs.`);
+    },
+    [showNotice]
+  );
 
-  const handleSaveJobStrategy = (jobId: string, strategy: string) => {
-    setState((prev) => ({
-      ...prev,
-      jobs: prev.jobs.map((j) =>
-        j.id === jobId ? { ...j, aiPrepStrategy: strategy } : j
-      ),
-    }));
-  };
+  const handleSaveJobStrategy = useCallback(
+    (jobId: string, strategy: string) =>
+      dispatch({ type: 'SAVE_JOB_STRATEGY', jobId, strategy }),
+    []
+  );
 
-  const handleAppendAgentMessages = (
-    userMsg: AgentMessage,
-    assistantMsg: AgentMessage
-  ) => {
-    setState((prev) => ({
-      ...prev,
-      agentMessages: [...prev.agentMessages, userMsg, assistantMsg],
-      consistency: recordDailyActivity(prev.consistency),
-    }));
-  };
+  const handleAppendAgentMessages = useCallback(
+    (userMsg: AgentMessage, assistantMsg: AgentMessage) =>
+      dispatch({ type: 'APPEND_AGENT_MESSAGES', userMsg, assistantMsg }),
+    []
+  );
 
-  const handleCheckInToday = () => {
-    const alreadyCheckedIn = state.consistency.activeDates.includes(getLocalDateKey());
-    setState((prev) => ({
-      ...prev,
-      consistency: recordDailyActivity(prev.consistency),
-    }));
+  const handleCheckInToday = useCallback(() => {
+    const alreadyCheckedIn = latestStateRef.current.consistency.activeDates.includes(
+      getLocalDateKey()
+    );
+    dispatch({ type: 'CHECK_IN_TODAY' });
     showNotice(
       alreadyCheckedIn
         ? 'Daily consistency logged — keep your momentum going.'
         : 'Checked in for today! Your CareerOS streak is updated.'
     );
-  };
+  }, [showNotice]);
 
-  const handleUpdateSignals = (signals: CareerSignal[]) => {
-    setState((prev) => ({
-      ...prev,
-      careerSignals: signals,
-      consistency: recordDailyActivity(prev.consistency),
-    }));
-    showNotice(`Loaded ${signals.length} live Career Signals for ${state.profile.targetTrack}.`);
-  };
+  const handleUpdateSignals = useCallback(
+    (signals: CareerSignal[]) => {
+      dispatch({ type: 'UPDATE_SIGNALS', signals });
+      showNotice(
+        `Loaded ${signals.length} live Career Signals for ${latestStateRef.current.profile.targetTrack}.`
+      );
+    },
+    [showNotice]
+  );
 
-  const handleApplyAgentAction = (messageId: string, action: AgentSuggestedAction) => {
-    setState((prev) => {
-      const updated = applyAgentActionToState(prev, action);
-      return {
-        ...updated,
-        agentMessages: updated.agentMessages.map((m) =>
-          m.id === messageId
-            ? {
-                ...m,
-                suggestedActions: m.suggestedActions?.map((a) =>
-                  a.id === action.id ? { ...a, applied: true } : a
-                ),
-              }
-            : m
-        ),
-      };
-    });
-    showNotice(`Applied "${action.label}" to your CareerOS workspace.`);
-  };
+  const handleApplyAgentAction = useCallback(
+    (messageId: string, action: AgentSuggestedAction) => {
+      dispatch({ type: 'APPLY_AGENT_ACTION', messageId, action });
+      showNotice(`Applied "${action.label}" to your CareerOS workspace.`);
+    },
+    [showNotice]
+  );
 
-  const handleResetDemo = () => {
-    localStorage.removeItem(STORAGE_KEY);
-    setState(INITIAL_CAREER_OS_STATE);
+  const handleResetDemo = useCallback(() => {
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+    dispatch({ type: 'RESET_STATE' });
     showNotice('Workspace restored to initial student profile.');
-  };
+  }, [showNotice]);
 
   const activeNav = NAV_ITEMS.find((n) => n.id === activeBlock) ?? NAV_ITEMS[0];
 
@@ -587,14 +430,18 @@ export default function App() {
         >
           <div
             className="fixed inset-0 bg-slate-950/50 backdrop-blur-xs"
-            onClick={() => setMobileNavOpen(false)}
+            onClick={closeMobileNav}
           />
-          <aside className="relative w-64 max-w-[80vw] bg-[#0B1220] text-slate-200 h-full border-r border-slate-800 flex flex-col z-10">
+          <aside
+            ref={mobileNavRef}
+            tabIndex={-1}
+            className="relative w-64 max-w-[80vw] bg-[#0B1220] text-slate-200 h-full border-r border-slate-800 flex flex-col z-10 focus:outline-none"
+          >
             <div className="h-16 px-5 border-b border-slate-800 flex items-center justify-between">
               <span className="text-lg font-display font-bold text-white">CareerOS</span>
               <button
                 type="button"
-                onClick={() => setMobileNavOpen(false)}
+                onClick={closeMobileNav}
                 className="p-1.5 text-slate-300 hover:text-white cursor-pointer"
                 aria-label="Close navigation"
               >
@@ -792,7 +639,7 @@ export default function App() {
                 state={state}
                 mode="full"
                 initialPrompt={agentPrefill}
-                onClearInitialPrompt={() => setAgentPrefill(undefined)}
+                onClearInitialPrompt={handleClearPrefill}
                 onAppendAgentMessages={handleAppendAgentMessages}
                 onApplyAgentAction={handleApplyAgentAction}
               />
@@ -811,9 +658,13 @@ export default function App() {
         >
           <div
             className="fixed inset-0 bg-slate-900/20"
-            onClick={() => setAgentDrawerOpen(false)}
+            onClick={closeAgentDrawer}
           />
-          <div className="relative w-full max-w-lg bg-white h-full border-l border-slate-200 shadow-xl z-10">
+          <div
+            ref={agentDrawerRef}
+            tabIndex={-1}
+            className="relative w-full max-w-lg bg-white h-full border-l border-slate-200 shadow-xl z-10 focus:outline-none"
+          >
             <Suspense
               fallback={
                 <div
@@ -829,8 +680,8 @@ export default function App() {
                 state={state}
                 mode="drawer"
                 initialPrompt={agentPrefill}
-                onClearInitialPrompt={() => setAgentPrefill(undefined)}
-                onCloseDrawer={() => setAgentDrawerOpen(false)}
+                onClearInitialPrompt={handleClearPrefill}
+                onCloseDrawer={closeAgentDrawer}
                 onAppendAgentMessages={handleAppendAgentMessages}
                 onApplyAgentAction={handleApplyAgentAction}
               />

@@ -107,7 +107,7 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
           <p className="text-xs font-medium text-teal-300">
             Make everything connected
           </p>
-          <p className="text-xs text-slate-400 mt-0.5">
+          <p className="text-xs text-slate-300 mt-0.5">
             Reads all 7 modules live · Proposes one-click updates across your OS
           </p>
         </div>
@@ -115,10 +115,10 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
           <button
             type="button"
             onClick={onCloseDrawer}
-            className="p-1.5 text-slate-400 hover:text-white rounded-lg cursor-pointer"
+            className="p-1.5 text-slate-300 hover:text-white rounded-lg cursor-pointer"
             aria-label="Close AI Career Agent drawer"
           >
-            <X className="w-4 h-4" />
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         )}
       </div>

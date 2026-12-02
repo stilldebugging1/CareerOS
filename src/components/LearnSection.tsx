@@ -293,10 +293,10 @@ export const LearnSection: React.FC<LearnSectionProps> = ({
               <button
                 type="button"
                 onClick={() => setActiveSkill(null)}
-                className="p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+                className="p-1 text-slate-500 hover:text-slate-800 cursor-pointer"
                 aria-label="Close skill check"
               >
-                <X className="w-4 h-4" />
+                <X className="w-4 h-4" aria-hidden="true" />
               </button>
             </div>
 
