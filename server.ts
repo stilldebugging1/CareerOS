@@ -89,7 +89,16 @@ function safeString(val: unknown, maxLen = 4000): string {
 
 async function startServer() {
   const app = express();
+  app.set('etag', 'strong');
   app.use(express.json({ limit: '1mb' }));
+
+  // Bounded in-memory cache for search-grounded signals (5-minute TTL, max 40 entries)
+  const SIGNALS_CACHE_TTL_MS = 5 * 60 * 1000;
+  const signalsCache = new Map<string, { expiresAt: number; signals: unknown[] }>();
+
+  app.get('/api/health', (_req, res) => {
+    res.json({ status: 'ok', service: 'careeros' });
+  });
 
   // 1. Discover — Career Path Explorer
   app.post('/api/career/discover', async (req, res) => {
@@ -554,6 +563,18 @@ async function startServer() {
         ? skills.slice(0, 12).map((v) => safeString(v, 80)).filter(Boolean)
         : [];
 
+      const cacheKey = JSON.stringify({
+        track: track.toLowerCase(),
+        category,
+        custom: custom.toLowerCase(),
+        skills: skillList.slice(0, 6),
+      });
+      const cached = signalsCache.get(cacheKey);
+      if (cached && cached.expiresAt > Date.now()) {
+        res.json({ signals: cached.signals, cached: true });
+        return;
+      }
+
       const validCategories = [
         'AI & Models',
         'Engineering & Tooling',
@@ -685,6 +706,17 @@ async function startServer() {
           sources: cardSources,
         };
       });
+
+      if (signals.length > 0) {
+        if (signalsCache.size >= 40) {
+          const oldestKey = signalsCache.keys().next().value;
+          if (oldestKey) signalsCache.delete(oldestKey);
+        }
+        signalsCache.set(cacheKey, {
+          expiresAt: Date.now() + SIGNALS_CACHE_TTL_MS,
+          signals,
+        });
+      }
 
       res.json({ signals });
     } catch (err) {

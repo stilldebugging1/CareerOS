@@ -127,7 +127,7 @@ export const RoadmapSection: React.FC<RoadmapSectionProps> = ({
           <div>
             <span className="text-slate-500">Completion: </span>
             <span className="font-semibold text-teal-700">{stats.percent}%</span>
-            <span className="text-slate-400"> ({stats.completedTasks}/{stats.totalTasks} tasks)</span>
+            <span className="text-slate-500"> ({stats.completedTasks}/{stats.totalTasks} tasks)</span>
           </div>
           <button
             type="button"
@@ -149,10 +149,11 @@ export const RoadmapSection: React.FC<RoadmapSectionProps> = ({
         </div>
         <div className="flex flex-col md:flex-row md:items-center gap-3">
           <div className="flex-1 flex flex-col sm:flex-row sm:items-center gap-3">
-            <label className="text-xs font-medium text-slate-700 whitespace-nowrap">
+            <label htmlFor="roadmap-timeline-priority" className="text-xs font-medium text-slate-700 whitespace-nowrap">
               Timeline priority:
             </label>
             <input
+              id="roadmap-timeline-priority"
               type="text"
               value={goalNote}
               onChange={(e) => setGoalNote(e.target.value)}
@@ -173,7 +174,7 @@ export const RoadmapSection: React.FC<RoadmapSectionProps> = ({
       </div>
 
       {error && (
-        <div className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
+        <div role="alert" className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
           {error}
         </div>
       )}
@@ -189,12 +190,14 @@ export const RoadmapSection: React.FC<RoadmapSectionProps> = ({
             <input
               type="text"
               required
+              aria-label="Milestone title"
               placeholder="Milestone title"
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
               className="md:col-span-2 px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:border-blue-600"
             />
             <select
+              aria-label="Milestone phase"
               value={newPhase}
               onChange={(e) => setNewPhase(e.target.value as RoadmapMilestone['phase'])}
               className="px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
@@ -206,6 +209,7 @@ export const RoadmapSection: React.FC<RoadmapSectionProps> = ({
               ))}
             </select>
             <select
+              aria-label="Linked CareerOS module"
               value={newLinkedModule}
               onChange={(e) =>
                 setNewLinkedModule(e.target.value as RoadmapMilestone['linkedModule'])
@@ -222,6 +226,7 @@ export const RoadmapSection: React.FC<RoadmapSectionProps> = ({
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <input
               type="text"
+              aria-label="Milestone timeframe"
               placeholder="Timeframe (e.g. Weeks 10–12)"
               value={newTimeframe}
               onChange={(e) => setNewTimeframe(e.target.value)}
@@ -229,6 +234,7 @@ export const RoadmapSection: React.FC<RoadmapSectionProps> = ({
             />
             <textarea
               rows={2}
+              aria-label="Milestone action items"
               placeholder="Action items (one per line)"
               value={newTaskText}
               onChange={(e) => setNewTaskText(e.target.value)}
@@ -254,9 +260,10 @@ export const RoadmapSection: React.FC<RoadmapSectionProps> = ({
       )}
 
       {/* Phase Filter Segmented Bar */}
-      <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg overflow-x-auto w-fit max-w-full">
+      <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg overflow-x-auto w-fit max-w-full" role="group" aria-label="Filter milestones by phase">
         <button
           type="button"
+          aria-pressed={phaseFilter === 'ALL'}
           onClick={() => setPhaseFilter('ALL')}
           className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap transition-colors cursor-pointer ${
             phaseFilter === 'ALL'
@@ -270,6 +277,7 @@ export const RoadmapSection: React.FC<RoadmapSectionProps> = ({
           <button
             key={phase}
             type="button"
+            aria-pressed={phaseFilter === phase}
             onClick={() => setPhaseFilter(phase)}
             className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap transition-colors cursor-pointer ${
               phaseFilter === phase
@@ -332,15 +340,16 @@ export const RoadmapSection: React.FC<RoadmapSectionProps> = ({
                   <button
                     key={task.id}
                     type="button"
+                    aria-pressed={task.done}
                     onClick={() => onToggleTask(ms.id, task.id)}
                     className="w-full text-left flex items-start gap-2.5 py-1 text-sm text-slate-700 hover:text-slate-900 cursor-pointer"
                   >
                     {task.done ? (
-                      <CheckCircle2 className="w-4 h-4 text-emerald-600 mt-0.5 shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 mt-0.5 shrink-0" aria-hidden="true" />
                     ) : (
-                      <Circle className="w-4 h-4 text-slate-300 mt-0.5 shrink-0" />
+                      <Circle className="w-4 h-4 text-slate-400 mt-0.5 shrink-0" aria-hidden="true" />
                     )}
-                    <span className={task.done ? 'line-through text-slate-400' : ''}>
+                    <span className={task.done ? 'line-through text-slate-500' : ''}>
                       {task.label}
                     </span>
                   </button>

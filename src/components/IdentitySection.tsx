@@ -66,9 +66,15 @@ export const IdentitySection: React.FC<IdentitySectionProps> = ({
       </div>
 
       {/* Tabs */}
-      <div className="no-print flex items-center gap-1 p-1 bg-slate-100 rounded-lg w-fit">
+      <div
+        role="tablist"
+        aria-label="Professional Identity Views"
+        className="no-print flex items-center gap-1 p-1 bg-slate-100 rounded-lg w-fit"
+      >
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'resume'}
           onClick={() => setActiveTab('resume')}
           className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
             activeTab === 'resume'
@@ -80,6 +86,8 @@ export const IdentitySection: React.FC<IdentitySectionProps> = ({
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'portfolio'}
           onClick={() => setActiveTab('portfolio')}
           className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
             activeTab === 'portfolio'
@@ -91,6 +99,8 @@ export const IdentitySection: React.FC<IdentitySectionProps> = ({
         </button>
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'outreach'}
           onClick={() => setActiveTab('outreach')}
           className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
             activeTab === 'outreach'
@@ -139,7 +149,7 @@ export const IdentitySection: React.FC<IdentitySectionProps> = ({
             {/* Verified Skills (Synced from Block 3) */}
             <div className="space-y-1.5">
               <div className="text-xs font-semibold text-slate-900 tracking-wide">
-                Technical Skills <span className="no-print text-slate-400 font-normal">(Synced from Learn & Upskill)</span>
+                Technical Skills <span className="no-print text-slate-500 font-normal">(Synced from Learn & Upskill)</span>
               </div>
               <div className="text-xs text-slate-700 leading-relaxed">
                 <span className="font-medium text-slate-900">Proficient: </span>
@@ -180,7 +190,7 @@ export const IdentitySection: React.FC<IdentitySectionProps> = ({
             <div className="space-y-3">
               <div className="text-xs font-semibold text-slate-900 tracking-wide">
                 Selected Engineering Projects{' '}
-                <span className="no-print text-slate-400 font-normal">(Synced from Build & Showcase)</span>
+                <span className="no-print text-slate-500 font-normal">(Synced from Build & Showcase)</span>
               </div>
               {resumeProjects.map((proj) => (
                 <div key={proj.id} className="space-y-1">
@@ -315,7 +325,7 @@ export const IdentitySection: React.FC<IdentitySectionProps> = ({
           >
             <div className="flex items-center justify-between">
               <h3 className="text-base font-semibold text-slate-900">AI Identity Polisher</h3>
-              <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
+              <div role="tablist" aria-label="AI Identity Polisher Mode" className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg">
                 {(
                   [
                     ['bullet', 'Resume Bullet'],
@@ -326,6 +336,8 @@ export const IdentitySection: React.FC<IdentitySectionProps> = ({
                   <button
                     key={m}
                     type="button"
+                    role="tab"
+                    aria-selected={aiMode === m}
                     onClick={() => setAiMode(m)}
                     className={`px-2.5 py-1 text-xs font-medium rounded-md cursor-pointer ${
                       aiMode === m ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600'
@@ -366,7 +378,7 @@ export const IdentitySection: React.FC<IdentitySectionProps> = ({
             </label>
 
             {error && (
-              <div className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
+              <div role="alert" className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
                 {error}
               </div>
             )}

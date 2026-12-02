@@ -153,14 +153,18 @@ export const SignalsSection: React.FC<SignalsSectionProps> = ({
       </section>
 
       {error && (
-        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
+        <div role="alert" className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
           {error}
         </div>
       )}
 
       {lastFetchedLabel && !error && (
-        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center gap-2">
-          <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-700" />
+        <div
+          role="status"
+          aria-live="polite"
+          className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-800 flex items-center gap-2"
+        >
+          <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-700" aria-hidden="true" />
           <span>{lastFetchedLabel}</span>
         </div>
       )}

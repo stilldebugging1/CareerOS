@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   ArrowRight,
   Loader2,
@@ -54,15 +54,26 @@ export const JobsSection: React.FC<JobsSectionProps> = ({
   const [interviewInput, setInterviewInput] = useState('');
   const [interviewLoading, setInterviewLoading] = useState(false);
 
+  const jobReadinessMap = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof computeJobReadiness>>();
+    for (const job of state.jobs) {
+      map.set(job.id, computeJobReadiness(job, state));
+    }
+    return map;
+  }, [state]);
+
   const selectedJob = state.jobs.find((j) => j.id === selectedJobId) ?? null;
   const selectedReadiness = selectedJob
-    ? computeJobReadiness(selectedJob, state)
+    ? (jobReadinessMap.get(selectedJob.id) ?? computeJobReadiness(selectedJob, state))
     : null;
 
-  const filteredJobs =
-    stageFilter === 'All'
-      ? state.jobs
-      : state.jobs.filter((j) => j.stage === stageFilter);
+  const filteredJobs = useMemo(
+    () =>
+      stageFilter === 'All'
+        ? state.jobs
+        : state.jobs.filter((j) => j.stage === stageFilter),
+    [state.jobs, stageFilter]
+  );
 
   const handleSelectJob = (jobId: string) => {
     setSelectedJobId(jobId);
@@ -174,6 +185,7 @@ export const JobsSection: React.FC<JobsSectionProps> = ({
             <input
               type="text"
               required
+              aria-label="Company name"
               placeholder="Company"
               value={newCompany}
               onChange={(e) => setNewCompany(e.target.value)}
@@ -182,6 +194,7 @@ export const JobsSection: React.FC<JobsSectionProps> = ({
             <input
               type="text"
               required
+              aria-label="Role title"
               placeholder="Role Title"
               value={newRole}
               onChange={(e) => setNewRole(e.target.value)}
@@ -189,6 +202,7 @@ export const JobsSection: React.FC<JobsSectionProps> = ({
             />
             <input
               type="text"
+              aria-label="Role location"
               placeholder="Location"
               value={newLocation}
               onChange={(e) => setNewLocation(e.target.value)}
@@ -196,6 +210,7 @@ export const JobsSection: React.FC<JobsSectionProps> = ({
             />
             <input
               type="date"
+              aria-label="Application deadline"
               value={newDeadline}
               onChange={(e) => setNewDeadline(e.target.value)}
               className="px-3 py-2 text-sm border border-slate-200 rounded-lg tabular-nums"
@@ -203,6 +218,7 @@ export const JobsSection: React.FC<JobsSectionProps> = ({
           </div>
           <input
             type="text"
+            aria-label="Required skills"
             placeholder="Key required skills (comma-separated, matching Learn & Upskill)"
             value={newReqs}
             onChange={(e) => setNewReqs(e.target.value)}
@@ -227,11 +243,12 @@ export const JobsSection: React.FC<JobsSectionProps> = ({
       )}
 
       {/* Stage Filter */}
-      <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg w-fit">
+      <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg w-fit" role="group" aria-label="Filter applications by stage">
         {(['All', ...STAGES] as const).map((stage) => (
           <button
             key={stage}
             type="button"
+            aria-pressed={stageFilter === stage}
             onClick={() => setStageFilter(stage)}
             className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap cursor-pointer ${
               stageFilter === stage
@@ -259,7 +276,8 @@ export const JobsSection: React.FC<JobsSectionProps> = ({
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm">
                 {filteredJobs.map((job) => {
-                  const readiness = computeJobReadiness(job, state);
+                  const readiness =
+                    jobReadinessMap.get(job.id) ?? computeJobReadiness(job, state);
                   const isSelected = job.id === selectedJobId;
                   const fitTone =
                     readiness.percent >= 75
@@ -277,8 +295,19 @@ export const JobsSection: React.FC<JobsSectionProps> = ({
                       }`}
                     >
                       <td className="py-3.5 px-4">
-                        <div className="font-semibold text-slate-900">{job.company}</div>
-                        <div className="text-xs text-slate-600">{job.role}</div>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleSelectJob(job.id);
+                          }}
+                          aria-pressed={isSelected}
+                          aria-label={`Inspect ${job.company} — ${job.role}`}
+                          className="text-left w-full cursor-pointer"
+                        >
+                          <div className="font-semibold text-slate-900">{job.company}</div>
+                          <div className="text-xs text-slate-600">{job.role}</div>
+                        </button>
                       </td>
                       <td className="py-3.5 px-3 text-xs text-slate-600 font-mono tabular-nums whitespace-nowrap">
                         {job.deadline}
@@ -328,7 +357,8 @@ export const JobsSection: React.FC<JobsSectionProps> = ({
               <button
                 type="button"
                 onClick={() => setSelectedJobId(null)}
-                className="p-1 text-slate-400 hover:text-slate-700 xl:hidden cursor-pointer"
+                aria-label="Close selection readiness panel"
+                className="p-1 text-slate-500 hover:text-slate-800 xl:hidden cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -372,7 +402,7 @@ export const JobsSection: React.FC<JobsSectionProps> = ({
             </div>
 
             {coachError && (
-              <div className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
+              <div role="alert" className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
                 {coachError}
               </div>
             )}
@@ -445,9 +475,16 @@ export const JobsSection: React.FC<JobsSectionProps> = ({
                     ))}
                   </div>
 
+                  {interviewLoading && (
+                    <div role="status" aria-live="polite" className="sr-only">
+                      Generating interviewer response...
+                    </div>
+                  )}
+
                   <form onSubmit={sendInterviewReply} className="flex gap-2">
                     <input
                       type="text"
+                      aria-label="Interview answer"
                       value={interviewInput}
                       onChange={(e) => setInterviewInput(e.target.value)}
                       placeholder="Type your interview answer..."

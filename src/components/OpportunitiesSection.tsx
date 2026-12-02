@@ -73,11 +73,12 @@ export const OpportunitiesSection: React.FC<OpportunitiesSectionProps> = ({
       </div>
 
       {/* Category Filter */}
-      <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg overflow-x-auto w-fit max-w-full">
+      <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg overflow-x-auto w-fit max-w-full" role="group" aria-label="Filter opportunities by category">
         {CATEGORIES.map((cat) => (
           <button
             key={cat}
             type="button"
+            aria-pressed={category === cat}
             onClick={() => setCategory(cat)}
             className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap transition-colors cursor-pointer ${
               category === cat
@@ -91,7 +92,7 @@ export const OpportunitiesSection: React.FC<OpportunitiesSectionProps> = ({
       </div>
 
       {error && (
-        <div className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
+        <div role="alert" className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
           {error}
         </div>
       )}

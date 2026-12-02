@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import {
   BookOpen,
   Briefcase,
@@ -38,15 +38,34 @@ import {
   recordDailyActivity,
 } from './utils/osHelpers';
 import { OverviewSection } from './components/OverviewSection';
-import { DiscoverSection } from './components/DiscoverSection';
-import { RoadmapSection } from './components/RoadmapSection';
-import { LearnSection } from './components/LearnSection';
-import { BuildSection } from './components/BuildSection';
-import { OpportunitiesSection } from './components/OpportunitiesSection';
-import { IdentitySection } from './components/IdentitySection';
-import { JobsSection } from './components/JobsSection';
-import { SignalsSection } from './components/SignalsSection';
-import { AgentPanel } from './components/AgentPanel';
+
+const DiscoverSection = lazy(() =>
+  import('./components/DiscoverSection').then((m) => ({ default: m.DiscoverSection }))
+);
+const RoadmapSection = lazy(() =>
+  import('./components/RoadmapSection').then((m) => ({ default: m.RoadmapSection }))
+);
+const LearnSection = lazy(() =>
+  import('./components/LearnSection').then((m) => ({ default: m.LearnSection }))
+);
+const BuildSection = lazy(() =>
+  import('./components/BuildSection').then((m) => ({ default: m.BuildSection }))
+);
+const OpportunitiesSection = lazy(() =>
+  import('./components/OpportunitiesSection').then((m) => ({ default: m.OpportunitiesSection }))
+);
+const IdentitySection = lazy(() =>
+  import('./components/IdentitySection').then((m) => ({ default: m.IdentitySection }))
+);
+const JobsSection = lazy(() =>
+  import('./components/JobsSection').then((m) => ({ default: m.JobsSection }))
+);
+const SignalsSection = lazy(() =>
+  import('./components/SignalsSection').then((m) => ({ default: m.SignalsSection }))
+);
+const AgentPanel = lazy(() =>
+  import('./components/AgentPanel').then((m) => ({ default: m.AgentPanel }))
+);
 
 const STORAGE_KEY = 'careeros_state_v1';
 
@@ -143,13 +162,47 @@ export default function App() {
   const [agentPrefill, setAgentPrefill] = useState<string | undefined>(undefined);
   const [notice, setNotice] = useState<string | null>(null);
 
+  const latestStateRef = useRef(state);
+  latestStateRef.current = state;
+
   useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // Ignore quota errors
-    }
+    const timer = window.setTimeout(() => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(latestStateRef.current));
+      } catch {
+        // Ignore quota errors
+      }
+    }, 300);
+    return () => window.clearTimeout(timer);
   }, [state]);
+
+  useEffect(() => {
+    const flushState = () => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(latestStateRef.current));
+      } catch {
+        // Ignore quota errors
+      }
+    };
+    window.addEventListener('beforeunload', flushState);
+    window.addEventListener('pagehide', flushState);
+    return () => {
+      window.removeEventListener('beforeunload', flushState);
+      window.removeEventListener('pagehide', flushState);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!mobileNavOpen && !agentDrawerOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (agentDrawerOpen) setAgentDrawerOpen(false);
+        if (mobileNavOpen) setMobileNavOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileNavOpen, agentDrawerOpen]);
 
   const showNotice = (msg: string) => {
     setNotice(msg);
@@ -526,7 +579,12 @@ export default function App() {
 
       {/* Mobile Navigation Drawer */}
       {mobileNavOpen && (
-        <div className="no-print fixed inset-0 z-50 lg:hidden flex">
+        <div
+          className="no-print fixed inset-0 z-50 lg:hidden flex"
+          role="dialog"
+          aria-modal="true"
+          aria-label="CareerOS Navigation Menu"
+        >
           <div
             className="fixed inset-0 bg-slate-950/50 backdrop-blur-xs"
             onClick={() => setMobileNavOpen(false)}
@@ -537,13 +595,13 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setMobileNavOpen(false)}
-                className="p-1.5 text-slate-400 hover:text-white cursor-pointer"
+                className="p-1.5 text-slate-300 hover:text-white cursor-pointer"
                 aria-label="Close navigation"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto">
+            <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto" aria-label="Mobile CareerOS Modules">
               {NAV_ITEMS.map((item) => {
                 const Icon = item.icon;
                 const isActive = activeBlock === item.id;
@@ -551,14 +609,15 @@ export default function App() {
                   <button
                     key={item.id}
                     type="button"
+                    aria-current={isActive ? 'page' : undefined}
                     onClick={() => handleNavigate(item.id)}
                     className={`w-full flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg whitespace-nowrap cursor-pointer ${
                       isActive
                         ? 'bg-white/10 text-white'
-                        : 'text-slate-400 hover:bg-white/5 hover:text-slate-100'
+                        : 'text-slate-300 hover:bg-white/5 hover:text-white'
                     }`}
                   >
-                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? item.accentClass : 'text-slate-500'}`} />
+                    <Icon className={`w-4 h-4 shrink-0 ${isActive ? item.accentClass : 'text-slate-400'}`} />
                     <span>{item.label}</span>
                   </button>
                 );
@@ -612,7 +671,11 @@ export default function App() {
 
         {/* Cross-Module Sync Notification */}
         {notice && (
-          <div className="no-print mx-4 sm:mx-8 mt-4 px-4 py-2.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium rounded-lg flex items-center justify-between gap-3">
+          <div
+            role="status"
+            aria-live="polite"
+            className="no-print mx-4 sm:mx-8 mt-4 px-4 py-2.5 bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium rounded-lg flex items-center justify-between gap-3"
+          >
             <span>{notice}</span>
             <button
               type="button"
@@ -641,108 +704,137 @@ export default function App() {
             />
           )}
 
-          {activeBlock === 'discover' && (
-            <DiscoverSection
-              state={state}
-              onUpdateProfile={handleUpdateProfile}
-              onSetDiscoveredTracks={handleSetDiscoveredTracks}
-              onAdoptTrack={handleAdoptTrack}
-              onNavigate={handleNavigate}
-            />
-          )}
+          <Suspense
+            fallback={
+              <div
+                role="status"
+                aria-live="polite"
+                className="sleek-card rounded-xl p-8 text-center text-sm text-slate-600"
+              >
+                Loading {activeNav.label}...
+              </div>
+            }
+          >
+            {activeBlock === 'discover' && (
+              <DiscoverSection
+                state={state}
+                onUpdateProfile={handleUpdateProfile}
+                onSetDiscoveredTracks={handleSetDiscoveredTracks}
+                onAdoptTrack={handleAdoptTrack}
+                onNavigate={handleNavigate}
+              />
+            )}
 
-          {activeBlock === 'roadmap' && (
-            <RoadmapSection
-              state={state}
-              onToggleTask={handleToggleRoadmapTask}
-              onAddMilestone={handleAddMilestone}
-              onReplaceRoadmap={handleReplaceRoadmap}
-              onNavigate={handleNavigate}
-            />
-          )}
+            {activeBlock === 'roadmap' && (
+              <RoadmapSection
+                state={state}
+                onToggleTask={handleToggleRoadmapTask}
+                onAddMilestone={handleAddMilestone}
+                onReplaceRoadmap={handleReplaceRoadmap}
+                onNavigate={handleNavigate}
+              />
+            )}
 
-          {activeBlock === 'learn' && (
-            <LearnSection
-              state={state}
-              onUpdateSkillStatus={handleUpdateSkillStatus}
-              onAddSkill={handleAddSkill}
-            />
-          )}
+            {activeBlock === 'learn' && (
+              <LearnSection
+                state={state}
+                onUpdateSkillStatus={handleUpdateSkillStatus}
+                onAddSkill={handleAddSkill}
+              />
+            )}
 
-          {activeBlock === 'build' && (
-            <BuildSection
-              state={state}
-              onToggleProjectMilestone={handleToggleProjectMilestone}
-              onUpdateProjectStatus={handleUpdateProjectStatus}
-              onToggleIncludeInResume={handleToggleIncludeInResume}
-              onAddProject={handleAddProject}
-            />
-          )}
+            {activeBlock === 'build' && (
+              <BuildSection
+                state={state}
+                onToggleProjectMilestone={handleToggleProjectMilestone}
+                onUpdateProjectStatus={handleUpdateProjectStatus}
+                onToggleIncludeInResume={handleToggleIncludeInResume}
+                onAddProject={handleAddProject}
+              />
+            )}
 
-          {activeBlock === 'opportunities' && (
-            <OpportunitiesSection
-              state={state}
-              onUpdateOpportunityStatus={handleUpdateOpportunityStatus}
-              onSaveOpportunityPitch={handleSaveOpportunityPitch}
-            />
-          )}
+            {activeBlock === 'opportunities' && (
+              <OpportunitiesSection
+                state={state}
+                onUpdateOpportunityStatus={handleUpdateOpportunityStatus}
+                onSaveOpportunityPitch={handleSaveOpportunityPitch}
+              />
+            )}
 
-          {activeBlock === 'identity' && (
-            <IdentitySection
-              state={state}
-              onUpdateProfile={handleUpdateProfile}
-              onUpdateIdentity={handleUpdateIdentity}
-            />
-          )}
+            {activeBlock === 'identity' && (
+              <IdentitySection
+                state={state}
+                onUpdateProfile={handleUpdateProfile}
+                onUpdateIdentity={handleUpdateIdentity}
+              />
+            )}
 
-          {activeBlock === 'jobs' && (
-            <JobsSection
-              state={state}
-              onUpdateJobStage={handleUpdateJobStage}
-              onAddJob={handleAddJob}
-              onSaveJobStrategy={handleSaveJobStrategy}
-              onNavigate={handleNavigate}
-            />
-          )}
+            {activeBlock === 'jobs' && (
+              <JobsSection
+                state={state}
+                onUpdateJobStage={handleUpdateJobStage}
+                onAddJob={handleAddJob}
+                onSaveJobStrategy={handleSaveJobStrategy}
+                onNavigate={handleNavigate}
+              />
+            )}
 
-          {activeBlock === 'signals' && (
-            <SignalsSection
-              state={state}
-              onUpdateSignals={handleUpdateSignals}
-              onOpenAgent={handleOpenAgent}
-            />
-          )}
+            {activeBlock === 'signals' && (
+              <SignalsSection
+                state={state}
+                onUpdateSignals={handleUpdateSignals}
+                onOpenAgent={handleOpenAgent}
+              />
+            )}
 
-          {activeBlock === 'agent' && (
-            <AgentPanel
-              state={state}
-              mode="full"
-              initialPrompt={agentPrefill}
-              onClearInitialPrompt={() => setAgentPrefill(undefined)}
-              onAppendAgentMessages={handleAppendAgentMessages}
-              onApplyAgentAction={handleApplyAgentAction}
-            />
-          )}
+            {activeBlock === 'agent' && (
+              <AgentPanel
+                state={state}
+                mode="full"
+                initialPrompt={agentPrefill}
+                onClearInitialPrompt={() => setAgentPrefill(undefined)}
+                onAppendAgentMessages={handleAppendAgentMessages}
+                onApplyAgentAction={handleApplyAgentAction}
+              />
+            )}
+          </Suspense>
         </main>
       </div>
 
       {/* Persistent Contextual AI Career Agent Drawer */}
       {agentDrawerOpen && activeBlock !== 'agent' && (
-        <div className="no-print fixed inset-0 z-40 flex justify-end">
+        <div
+          className="no-print fixed inset-0 z-40 flex justify-end"
+          role="dialog"
+          aria-modal="true"
+          aria-label="AI Career Agent Drawer"
+        >
           <div
             className="fixed inset-0 bg-slate-900/20"
             onClick={() => setAgentDrawerOpen(false)}
           />
           <div className="relative w-full max-w-lg bg-white h-full border-l border-slate-200 shadow-xl z-10">
-            <AgentPanel
-              state={state}
-              mode="drawer"
-              initialPrompt={agentPrefill}
-              onClearInitialPrompt={() => setAgentPrefill(undefined)}
-              onCloseDrawer={() => setAgentDrawerOpen(false)}
-              onAppendAgentMessages={handleAppendAgentMessages}
-              onApplyAgentAction={handleApplyAgentAction}
-            />
+            <Suspense
+              fallback={
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="p-6 text-xs text-slate-600"
+                >
+                  Opening AI Career Agent...
+                </div>
+              }
+            >
+              <AgentPanel
+                state={state}
+                mode="drawer"
+                initialPrompt={agentPrefill}
+                onClearInitialPrompt={() => setAgentPrefill(undefined)}
+                onCloseDrawer={() => setAgentDrawerOpen(false)}
+                onAppendAgentMessages={handleAppendAgentMessages}
+                onApplyAgentAction={handleApplyAgentAction}
+              />
+            </Suspense>
           </div>
         </div>
       )}

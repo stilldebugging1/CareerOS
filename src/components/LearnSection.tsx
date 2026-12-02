@@ -128,6 +128,7 @@ export const LearnSection: React.FC<LearnSectionProps> = ({
             <input
               type="text"
               required
+              aria-label="Skill name"
               placeholder="Skill name (e.g. Redis Caching)"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
@@ -135,6 +136,7 @@ export const LearnSection: React.FC<LearnSectionProps> = ({
             />
             <input
               type="text"
+              aria-label="Skill category"
               placeholder="Category"
               value={newCategory}
               onChange={(e) => setNewCategory(e.target.value)}
@@ -142,6 +144,7 @@ export const LearnSection: React.FC<LearnSectionProps> = ({
             />
             <input
               type="text"
+              aria-label="Primary learning resource"
               placeholder="Primary learning resource"
               value={newResource}
               onChange={(e) => setNewResource(e.target.value)}
@@ -150,6 +153,7 @@ export const LearnSection: React.FC<LearnSectionProps> = ({
           </div>
           <input
             type="text"
+            aria-label="Concrete proof deliverable"
             placeholder="Concrete proof deliverable (what you will build to prove it)"
             value={newDeliverable}
             onChange={(e) => setNewDeliverable(e.target.value)}
@@ -174,11 +178,12 @@ export const LearnSection: React.FC<LearnSectionProps> = ({
       )}
 
       {/* Filter Bar */}
-      <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg w-fit">
+      <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-lg w-fit" role="group" aria-label="Filter skills by proficiency status">
         {(['all', 'learning', 'not_started', 'proficient'] as const).map((key) => (
           <button
             key={key}
             type="button"
+            aria-pressed={filter === key}
             onClick={() => setFilter(key)}
             className={`px-3 py-1.5 text-xs font-medium rounded-md whitespace-nowrap transition-colors cursor-pointer ${
               filter === key
@@ -296,14 +301,18 @@ export const LearnSection: React.FC<LearnSectionProps> = ({
             </div>
 
             {drillLoading && (
-              <div className="py-10 flex flex-col items-center justify-center gap-2 text-xs text-slate-500">
-                <Loader2 className="w-5 h-5 animate-spin text-blue-700" />
+              <div
+                role="status"
+                aria-live="polite"
+                className="py-10 flex flex-col items-center justify-center gap-2 text-xs text-slate-600"
+              >
+                <Loader2 className="w-5 h-5 animate-spin text-blue-700" aria-hidden="true" />
                 Generating applied scenarios for {activeSkill.name}...
               </div>
             )}
 
             {drillError && (
-              <div className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
+              <div role="alert" className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
                 {drillError}
               </div>
             )}

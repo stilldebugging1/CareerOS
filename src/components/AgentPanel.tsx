@@ -207,21 +207,25 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
                 </div>
               )}
             </div>
-            <span className="text-[11px] text-slate-400 mt-1 px-1 tabular-nums">
+            <span className="text-[11px] text-slate-500 mt-1 px-1 tabular-nums">
               {msg.timestamp}
             </span>
           </div>
         ))}
 
         {loading && (
-          <div className="flex items-center gap-2 text-xs text-slate-500 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 w-fit">
-            <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-700" />
+          <div
+            role="status"
+            aria-live="polite"
+            className="flex items-center gap-2 text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 w-fit"
+          >
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-blue-700" aria-hidden="true" />
             Analyzing your CareerOS modules...
           </div>
         )}
 
         {error && (
-          <div className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
+          <div role="alert" className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
             {error}
           </div>
         )}
@@ -246,6 +250,7 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
         <form onSubmit={handleSubmit} className="flex gap-2">
           <input
             type="text"
+            aria-label="Message AI Career Agent"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             placeholder="Ask anything across Discover, Roadmap, Skills, Projects, or Jobs..."

@@ -166,6 +166,7 @@ export const DiscoverSection: React.FC<DiscoverSectionProps> = ({
             <div className="flex gap-2">
               <input
                 type="text"
+                aria-label="Add domain or curiosity"
                 placeholder="Add domain (e.g. Robotics, FinTech)"
                 value={newInterest}
                 onChange={(e) => setNewInterest(e.target.value)}
@@ -202,6 +203,7 @@ export const DiscoverSection: React.FC<DiscoverSectionProps> = ({
             <div className="flex gap-2">
               <input
                 type="text"
+                aria-label="Add core strength"
                 placeholder="Add strength (e.g. Data Storytelling)"
                 value={newStrength}
                 onChange={(e) => setNewStrength(e.target.value)}
@@ -233,7 +235,7 @@ export const DiscoverSection: React.FC<DiscoverSectionProps> = ({
               />
             </label>
             {error && (
-              <div className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
+              <div role="alert" className="text-xs text-red-700 bg-red-50 border border-red-200 rounded-lg p-3">
                 {error}
               </div>
             )}
